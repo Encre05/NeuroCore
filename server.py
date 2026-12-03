@@ -62,9 +62,7 @@ def neuron_request():
 
 # 1. endpoint secuencial
 @app.get("/test/sequential")
-async def sequential(
-    city: str = "Guadalajara", requests: int = Query(default=1, ge=1, le=1000)
-):
+async def sequential(requests: int = Query(default=1, ge=1, le=1000)):
 
     start = time.perf_counter()
     results = []
@@ -85,7 +83,7 @@ async def sequential(
 
 
 # endpoint generalista con workers y pool thread
-async def execute_with_workers(workers: int, requests: int, city: str):
+async def execute_with_workers(workers: int, requests: int):
 
     start = time.perf_counter()
 
@@ -123,31 +121,38 @@ async def execute_with_workers(workers: int, requests: int, city: str):
     }
 
 
-# endpoints con 1, 2, 4, 8 workers
-@app.get("/test/workers/1")
-async def workers_1(
-    city: str = "Guadalajara", requests: int = Query(default=1, ge=1, le=1000)
-):
+# endpoints con 1, 2, 4, 8 workers haciendo una random request a la neurona
+@app.get("/random/workers/1")
+async def workers_1(requests: int = Query(default=1, ge=1, le=1000)):
     # Lo unico que cambia es que el primer parametro es el numero de workers
-    return await execute_with_workers(1, requests, city)
+    return await execute_with_workers(1, requests)
 
 
-@app.get("/test/workers/2")
+@app.get("/random/workers/2")
 async def workers_2(
     city: str = "Guadalajara", requests: int = Query(default=1, ge=1, le=1000)
 ):
-    return await execute_with_workers(2, requests, city)
+    return await execute_with_workers(2, requests)
 
 
-@app.get("/test/workers/4")
+@app.get("/random/workers/4")
 async def workers_4(
     city: str = "Guadalajara", requests: int = Query(default=1, ge=1, le=1000)
 ):
-    return await execute_with_workers(4, requests, city)
+    return await execute_with_workers(4, requests)
 
 
-@app.get("/test/workers/8")
+@app.get("/random/workers/8")
 async def workers_8(
     city: str = "Guadalajara", requests: int = Query(default=1, ge=1, le=1000)
 ):
-    return await execute_with_workers(8, requests, city)
+    return await execute_with_workers(8, requests)
+
+
+# endpoints con 1, 2, 4, 8 workers con request por parametros
+
+
+@app.get("/stablish/workers/1")
+async def workers_1(requests: int = Query(default=1, ge=1, le=1000)):
+    # Lo unico que cambia es que el primer parametro es el numero de workers
+    return await execute_with_workers(1, requests)
