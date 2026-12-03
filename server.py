@@ -129,6 +129,28 @@ async def execute_with_workers(
     }
 
 
+# 1. endpoint secuencial
+@app.get("/stablish/sequential")
+async def sequential_stablish(requests: int = Query(default=1, ge=1, le=1000)):
+
+    start = time.perf_counter()
+    results = []
+
+    for _ in range(requests):
+        response = neuron_request(values=None)
+        results.append(response)
+
+    elapsed = time.perf_counter() - start
+
+    return {
+        "execution": "sequential",
+        "requests": requests,
+        "successful": len(results),
+        "execution_time": round(elapsed, 4),
+        "results": results,
+    }
+
+
 # endpoints con 1, 2, 4, 8 workers haciendo una random request a la neurona
 @app.get("/random/workers/1")
 async def workers_1(requests: int = Query(default=1, ge=1, le=1000)):
