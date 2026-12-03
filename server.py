@@ -1,13 +1,15 @@
 import asyncio
-import httpx
-import time
-import Entrenamiento
-import main
 import random
+import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Query, HTTPException
+from typing import Annotated
 
+import httpx
+from fastapi import FastAPI, HTTPException, Query
+
+import main
+import Entrenamiento
 
 WORKER_CONFIGURATIONS = [1, 2, 4, 8]
 
@@ -55,21 +57,21 @@ def random_earthquake():
 
 
 # Petition to the neuron
-def neuron_request(values=[], random=True):
-    if random:
+def neuron_request(values: list[float] | None, random: bool = True):
+    if random or values is None:
         values = random_earthquake()
     return Entrenamiento.identify_earthquake(values=values, model_path=main.MODEL_FILE)
 
 
 # 1. endpoint secuencial
-@app.get("/test/sequential")
+@app.get("/random/sequential")
 async def sequential(requests: int = Query(default=1, ge=1, le=1000)):
 
     start = time.perf_counter()
     results = []
 
     for _ in range(requests):
-        response = neuron_request()
+        response = neuron_request(values=None)
         results.append(response)
 
     elapsed = time.perf_counter() - start
@@ -83,27 +85,24 @@ async def sequential(requests: int = Query(default=1, ge=1, le=1000)):
     }
 
 
-# endpoint generalista con workers y pool thread
-async def execute_with_workers(workers: int, requests: int, random=True, values=[]):
-
+# funcion generalista con workers y pool thread
+async def execute_with_workers(
+    workers: int,
+    requests: int,
+    random: bool = True,
+    values=None,
+):
     start = time.perf_counter()
 
     loop = asyncio.get_running_loop()
 
     executor = app.state.executors[workers]
     # Aqui se ejecuta la funcion neuron_request
-    if random:
-        tasks = [
-            loop.run_in_executor(executor, neuron_request)
-            # con este for se ejecuta requests veces
-            for _ in range(requests)
-        ]
-    else:
-        tasks = [
-            loop.run_in_executor(executor, neuron_request, values, random)
-            # con este for se ejecuta requests veces
-            for _ in range(requests)
-        ]
+    tasks = [
+        loop.run_in_executor(executor, neuron_request, values, random)
+        # con este for se ejecuta requests veces
+        for _ in range(requests)
+    ]
 
     # Try Except para devolver el resultado o un error
     try:
@@ -162,24 +161,65 @@ async def workers_8(
 
 
 @app.get("/stablish/workers/1")
-async def workers_1_stablish(requests: int = Query(default=1, ge=1, le=1000)):
+async def workers_1_stablish(
+    requests: int = Query(default=1, ge=1, le=1000),
+    values: Annotated[list[float] | None, Query(min_length=5, max_length=5)] = None,
+):
+    if values is None:
+        values = [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            -128.0,
+        ]
     # Lo unico que cambia es que el primer parametro es el numero de workers
     return await execute_with_workers(1, requests)
 
 
 @app.get("/stablish/workers/2")
-async def workers_2_stablish(requests: int = Query(default=1, ge=1, le=1000)):
-    # Lo unico que cambia es que el primer parametro es el numero de workers
+async def workers_2_stablish(
+    requests: int = Query(default=1, ge=1, le=1000),
+    values: Annotated[list[float] | None, Query(min_length=5, max_length=5)] = None,
+):
+    if values is None:
+        values = [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            -128.0,
+        ]  # Lo unico que cambia es que el primer parametro es el numero de workers
     return await execute_with_workers(2, requests)
 
 
 @app.get("/stablish/workers/4")
-async def workers_4_stablish(requests: int = Query(default=1, ge=1, le=1000)):
-    # Lo unico que cambia es que el primer parametro es el numero de workers
+async def workers_4_stablish(
+    requests: int = Query(default=1, ge=1, le=1000),
+    values: Annotated[list[float] | None, Query(min_length=5, max_length=5)] = None,
+):
+    if values is None:
+        values = [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            -128.0,
+        ]  # Lo unico que cambia es que el primer parametro es el numero de workers
     return await execute_with_workers(4, requests)
 
 
 @app.get("/stablish/workers/8")
-async def workers_8_stablish(requests: int = Query(default=1, ge=1, le=1000)):
-    # Lo unico que cambia es que el primer parametro es el numero de workers
+async def workers_8_stablish(
+    requests: int = Query(default=1, ge=1, le=1000),
+    values: Annotated[list[float] | None, Query(min_length=5, max_length=5)] = None,
+):
+    if values is None:
+        values = [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            -128.0,
+        ]  # Lo unico que cambia es que el primer parametro es el numero de workers
     return await execute_with_workers(8, requests)
