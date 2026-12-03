@@ -4,7 +4,6 @@ import torch.nn as nn
 class Neuron(nn.Module):
     def __init__(self, num_classes=4):
         super().__init__()
-
         # Neural network layers
         self.network = nn.Sequential(
             nn.Linear(5, 32),
