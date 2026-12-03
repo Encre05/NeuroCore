@@ -12,28 +12,27 @@ from Neurona import Neuron
 FEATURES = ["magnitude", "depth", "cdi", "mmi", "sig"]
 ALERTS = ["green", "yellow", "orange", "red"]
 
+
 # Prepare the dataset
 def prepare_data(csv_file):
     data = pd.read_csv(csv_file)
     data = data[FEATURES + ["alert"]].copy()
     for column in FEATURES:
         data[column] = pd.to_numeric(data[column], errors="coerce")
-    data["alert"] = (data["alert"].astype(str).str.strip().str.lower() )
+    data["alert"] = data["alert"].astype(str).str.strip().str.lower()
     data = data.dropna()
     data = data[data["alert"].isin(ALERTS)]
-    if len(data) < 10: 
+    if len(data) < 10:
         raise ValueError("Not enough valid records.")
     X = data[FEATURES].values
     y = data["alert"].map({alert: i for i, alert in enumerate(ALERTS)}).values
     # Split the dataset
     X_train, X_test, y_train, y_test = train_test_split(
-        X, y,
-        test_size=0.2,
-        random_state=42,
-        stratify=y
+        X, y, test_size=0.2, random_state=42, stratify=y
     )
 
     return X_train, X_test, y_train, y_test
+
 
 # Train the neural network
 def train_network(csv_file, model_folder, epochs=100):
@@ -49,16 +48,10 @@ def train_network(csv_file, model_folder, epochs=100):
     y_test = torch.tensor(y_test, dtype=torch.long)
     # Create data loaders
     train_dataset = TensorDataset(X_train, y_train)
-    train_loader = DataLoader(
-        train_dataset,
-        batch_size=32,
-        shuffle=True
-    )
+    train_loader = DataLoader(train_dataset, batch_size=32, shuffle=True)
 
     # Select the device
-    device = torch.device(
-        "cuda" if torch.cuda.is_available() else "cpu"
-    )
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Device: {device}")
 
     # Create the neural network
@@ -92,32 +85,29 @@ def train_network(csv_file, model_folder, epochs=100):
         y_test = y_test.to(device)
         outputs = model(X_test)
         predictions = torch.argmax(outputs, dim=1)
-        accuracy = (
-            (predictions == y_test).sum().item()
-            / len(y_test)
-        ) * 100
+        accuracy = ((predictions == y_test).sum().item() / len(y_test)) * 100
 
     # Save the model and scaler information
     os.makedirs(model_folder, exist_ok=True)
-    torch.save({
-        "model": model.state_dict(),
-        "scaler_mean": scaler.mean_.tolist(),
-        "scaler_scale": scaler.scale_.tolist(),
-        "features": FEATURES,
-        "alerts": ALERTS
-    }, os.path.join(model_folder, "neurocore.pth"))
+    torch.save(
+        {
+            "model": model.state_dict(),
+            "scaler_mean": scaler.mean_.tolist(),
+            "scaler_scale": scaler.scale_.tolist(),
+            "features": FEATURES,
+            "alerts": ALERTS,
+        },
+        os.path.join(model_folder, "neurocore.pth"),
+    )
     print("\nTraining completed.")
     print(f"Validation accuracy: {accuracy:.2f}%")
     return accuracy
 
+
 # Load the trained network
 def load_predictor(model_path):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    checkpoint = torch.load(
-        model_path,
-        map_location=device,
-        weights_only=True
-    )
+    checkpoint = torch.load(model_path, map_location=device, weights_only=True)
 
     model = Neuron(len(checkpoint["alerts"])).to(device)
     model.load_state_dict(checkpoint["model"])
@@ -125,44 +115,34 @@ def load_predictor(model_path):
     predictor = {
         "model": model,
         "mean": torch.tensor(
-            checkpoint["scaler_mean"],
-            dtype=torch.float32,
-            device=device
+            checkpoint["scaler_mean"], dtype=torch.float32, device=device
         ),
         "scale": torch.tensor(
-            checkpoint["scaler_scale"],
-            dtype=torch.float32,
-            device=device
+            checkpoint["scaler_scale"], dtype=torch.float32, device=device
         ),
         "alerts": checkpoint["alerts"],
-        "device": device
+        "device": device,
     }
     return predictor
 
+
 # Predict several earthquake records
 def predict_batch(values, predictor):
-    values = torch.tensor(
-        values,
-        dtype=torch.float32,
-        device=predictor["device"]
-    )
+    values = torch.tensor(values, dtype=torch.float32, device=predictor["device"])
     # Normalize the input data
-    values = (
-        values - predictor["mean"]
-    ) / predictor["scale"]
+    values = (values - predictor["mean"]) / predictor["scale"]
     # Get the predictions
     with torch.no_grad():
         outputs = predictor["model"](values)
         predictions = torch.argmax(outputs, dim=1)
-    return [
-        predictor["alerts"][index]
-        for index in predictions.cpu().tolist()
-    ]
+    return [predictor["alerts"][index] for index in predictions.cpu().tolist()]
+
 
 # Load the test records for performance evaluation
 def load_test_data(csv_file):
     X_train, X_test, y_train, y_test = prepare_data(csv_file)
     return X_test, y_test
+
 
 # Identify an individual earthquake
 def identify_earthquake(values, model_path):
@@ -174,3 +154,6 @@ def identify_earthquake(values, model_path):
     print("\nEarthquake Alert")
     print("------------------------------")
     print(f"Predicted alert: {prediction.upper()}")
+    values.append(prediction)
+    return values
+

@@ -1,13 +1,13 @@
 import asyncio
 import httpx
 import time
-
+import Entrenamiento
+import main
+import random
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Query, HTTPException
 
-
-GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
 
 WORKER_CONFIGURATIONS = [1, 2, 4, 8]
 
@@ -41,18 +41,23 @@ async def lifespan(app: FastAPI):
 app = FastAPI(lifespan=lifespan)
 
 
-# Open-Meteo request
-def search_location(client, city: str):
+# Rango de los valores
+# [0, 9] [0, 800] [0, 10] [0, 10] [-128, 300]
+# random requests generator
+def random_earthquake():
+    return [
+        random.uniform(0.0, 9.0),
+        random.uniform(0.0, 800.0),
+        random.uniform(0.0, 10.0),
+        random.uniform(1.0, 10.0),
+        random.uniform(-128.0, 300.0),
+    ]
 
-    params = {"name": city, "count": 5, "language": "en", "format": "json"}
 
-    response = client.get(GEOCODING_URL, params=params)
-
-    response.raise_for_status()
-
-    data = response.json()
-
-    return data.get("results", [])
+# Petition to the neuron
+def neuron_request():
+    values = random_earthquake()
+    return Entrenamiento.identify_earthquake(values=values, model_path=main.MODEL_FILE)
 
 
 # 1. endpoint secuencial
@@ -64,26 +69,18 @@ async def sequential(
     start = time.perf_counter()
     results = []
 
-    client = app.state.async_client
-
     for _ in range(requests):
-        response = await client.get(
-            GEOCODING_URL,
-            params={"name": city, "count": 5, "language": "en", "format": "json"},
-        )
-
-        response.raise_for_status()
-        results.append(response.json().get("results", []))
+        response = neuron_request()
+        results.append(response)
 
     elapsed = time.perf_counter() - start
 
     return {
         "execution": "sequential",
-        "city": city,
         "requests": requests,
         "successful": len(results),
         "execution_time": round(elapsed, 4),
-        "results": results[0] if results else [],
+        "results": results,
     }
 
 
@@ -95,10 +92,9 @@ async def execute_with_workers(workers: int, requests: int, city: str):
     loop = asyncio.get_running_loop()
 
     executor = app.state.executors[workers]
-    client = app.state.sync_client
     # Aqui se ejecuta la funcion search_location
     tasks = [
-        loop.run_in_executor(executor, search_location, client, city)
+        loop.run_in_executor(executor, neuron_request)
         # con este for se ejecuta requests veces
         for _ in range(requests)
     ]
@@ -109,22 +105,21 @@ async def execute_with_workers(workers: int, requests: int, city: str):
     except httpx.HTTPStatusError as error:
         raise HTTPException(
             status_code=502,
-            detail=f"Open-Meteo HTTP error: {error.response.status_code}",
+            detail=f"Error: {error.response.status_code}",
         )
 
     except httpx.RequestError:
-        raise HTTPException(status_code=502, detail="Open-Meteo connection error")
+        raise HTTPException(status_code=502, detail="Connection error")
 
     elapsed = time.perf_counter() - start
     # se retorna cuando todo bien
     return {
         "execution": f"{workers} workers",
-        "city": city,
         "requests": requests,
         "workers": workers,
         "successful": len(results),
         "execution_time": round(elapsed, 4),
-        "results": results[0] if results else [],
+        "results": results,
     }
 
 
