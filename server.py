@@ -55,8 +55,9 @@ def random_earthquake():
 
 
 # Petition to the neuron
-def neuron_request():
-    values = random_earthquake()
+def neuron_request(values=[], random=True):
+    if random:
+        values = random_earthquake()
     return Entrenamiento.identify_earthquake(values=values, model_path=main.MODEL_FILE)
 
 
@@ -83,19 +84,27 @@ async def sequential(requests: int = Query(default=1, ge=1, le=1000)):
 
 
 # endpoint generalista con workers y pool thread
-async def execute_with_workers(workers: int, requests: int):
+async def execute_with_workers(workers: int, requests: int, random=True, values=[]):
 
     start = time.perf_counter()
 
     loop = asyncio.get_running_loop()
 
     executor = app.state.executors[workers]
-    # Aqui se ejecuta la funcion search_location
-    tasks = [
-        loop.run_in_executor(executor, neuron_request)
-        # con este for se ejecuta requests veces
-        for _ in range(requests)
-    ]
+    # Aqui se ejecuta la funcion neuron_request
+    if random:
+        tasks = [
+            loop.run_in_executor(executor, neuron_request)
+            # con este for se ejecuta requests veces
+            for _ in range(requests)
+        ]
+    else:
+        tasks = [
+            loop.run_in_executor(executor, neuron_request, values, random)
+            # con este for se ejecuta requests veces
+            for _ in range(requests)
+        ]
+
     # Try Except para devolver el resultado o un error
     try:
         results = await asyncio.gather(*tasks)
@@ -153,6 +162,24 @@ async def workers_8(
 
 
 @app.get("/stablish/workers/1")
-async def workers_1(requests: int = Query(default=1, ge=1, le=1000)):
+async def workers_1_stablish(requests: int = Query(default=1, ge=1, le=1000)):
     # Lo unico que cambia es que el primer parametro es el numero de workers
     return await execute_with_workers(1, requests)
+
+
+@app.get("/stablish/workers/2")
+async def workers_2_stablish(requests: int = Query(default=1, ge=1, le=1000)):
+    # Lo unico que cambia es que el primer parametro es el numero de workers
+    return await execute_with_workers(2, requests)
+
+
+@app.get("/stablish/workers/4")
+async def workers_4_stablish(requests: int = Query(default=1, ge=1, le=1000)):
+    # Lo unico que cambia es que el primer parametro es el numero de workers
+    return await execute_with_workers(4, requests)
+
+
+@app.get("/stablish/workers/8")
+async def workers_8_stablish(requests: int = Query(default=1, ge=1, le=1000)):
+    # Lo unico que cambia es que el primer parametro es el numero de workers
+    return await execute_with_workers(8, requests)
