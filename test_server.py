@@ -129,12 +129,11 @@ def print_result(result: EndpointResult):
 async def main():
 
     endpoints = [
-        "/stablish/sequential",
+        # "/stablish/sequential",
         "/stablish/workers/1",
-        "/stablish/workers/1",
-        "/stablish/workers/2",
-        "/stablish/workers/4",
-        "/stablish/workers/8",
+        # "/stablish/workers/2",
+        # "/stablish/workers/4",
+        # "/stablish/workers/8",
     ]
 
     print("FASTAPI LOAD TEST")
