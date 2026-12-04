@@ -118,7 +118,7 @@ uvicorn server:app --host 127.0.0.1 --port 8000
 
 Contributors names and contact info
 
-Encre05 | alondraruizyanes@gmail.com
+Encre05 | alondraruizyanez@gmail.com
 
 NarrowSito | mateo.cuevas080@gmail.com
 ## Version History
