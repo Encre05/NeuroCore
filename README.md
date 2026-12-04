@@ -1,6 +1,6 @@
 # NeuroCore
 
-Simple overview of use/purpose.
+Version 0.1
 
 ## Description
 
